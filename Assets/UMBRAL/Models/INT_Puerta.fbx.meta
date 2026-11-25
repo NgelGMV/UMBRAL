@@ -19,6 +19,21 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: MAT_MaderaOscura
     second: {fileID: 2100000, guid: 5ee1d58e68318604cb562eae84a5b67b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PuertaLaton
+    second: {fileID: 2100000, guid: 9eb169f871aabb546804d2daedface5e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PuertaMadera
+    second: {fileID: 2100000, guid: c932c3e4c67d53a4f887a8fb1bf95ea8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PuertaMaderaOscura
+    second: {fileID: 2100000, guid: cbaf331cca97ab94f87f54248d4abf2e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -47,6 +47,11 @@ public static class ConstructorNiveles
         { "MAT_EntCara",       new[] { 1.00f, 1.00f, 1.00f, 0f, 0.25f, 0f } },
         { "MAT_EntDiente",     new[] { 0.50f, 0.44f, 0.28f, 0f, 0.55f, 0f } },
         { "MAT_EntNegro",      new[] { 0f, 0f, 0f, 0f, 0f, 0f } },
+        // copias que usa solo la puerta y su marco: llevan los mapas horneados en Blender
+        { "MAT_PuertaMadera",       new[] { 0.21f, 0.11f, 0.055f, 0f, 0.40f, 0f } },
+        { "MAT_PuertaMaderaOscura", new[] { 0.085f, 0.045f, 0.025f, 0f, 0.45f, 0f } },
+        { "MAT_PuertaLaton",        new[] { 0.78f, 0.57f, 0.22f, 0.85f, 0.65f, 0f } },
+        { "MAT_MarcoPuerta",        new[] { 0.085f, 0.045f, 0.025f, 0f, 0.45f, 0f } },
     };
 
     // material -> textura de color, mapa de normales, metros que cubre una repetición (las UV del kit van a 1 unidad = 1 m)
@@ -61,7 +66,22 @@ public static class ConstructorNiveles
         { "MAT_TelaRoja",      new object[] { "T_TelaRoja",      "T_Tela_N",   1f } },
         { "MAT_AlfombraBorde", new object[] { "T_AlfombraBorde", "T_Tela_N",   0.5f } },
         { "MAT_Sabana",        new object[] { "T_Sabana",        "T_Sabana_N", 1f } },
+        { "MAT_PuertaMadera",       new object[] { "T_Madera",       "T_Madera_N", 1f } },
+        { "MAT_PuertaMaderaOscura", new object[] { "T_MaderaOscura", "T_Madera_N", 1f } },
+        { "MAT_MarcoPuerta",        new object[] { "T_MaderaOscura", "T_Madera_N", 1f } },
     };
+
+    // material -> mapa normal y oclusión ambiental horneados en Blender desde el modelo de alta resolución (canal UV0).
+    // En estas piezas la madera repetida va por el canal UV1 (UV en metros), por eso _DetailUV = 1.
+    static readonly Dictionary<string, string[]> HORNEADOS = new Dictionary<string, string[]>
+    {
+        { "MAT_PuertaMadera",       new[] { "T_Puerta_N",      "T_Puerta_AO" } },
+        { "MAT_PuertaMaderaOscura", new[] { "T_Puerta_N",      "T_Puerta_AO" } },
+        { "MAT_PuertaLaton",        new[] { "T_Puerta_N",      "T_Puerta_AO" } },
+        { "MAT_MarcoPuerta",        new[] { "T_MarcoPuerta_N", "T_MarcoPuerta_AO" } },
+    };
+
+    const string SHADER_PBR = "Assets/UMBRAL/Shaders/SG_UMBRAL_PBR.shadergraph";
 
     // ------------------------------------------------------------------ materiales
     [MenuItem("UMBRAL/1. Preparar materiales y prefabs")]
@@ -85,15 +105,18 @@ public static class ConstructorNiveles
         return c;
     }
 
-    static Texture2D Tex(string nombre, bool normales)
+    /// <summary>Importa la textura con el espacio de color correcto: color en sRGB; normales y oclusión como datos (Non-Color).</summary>
+    static Texture2D Tex(string nombre, bool normales, bool lineal = false)
     {
         string ruta = DIR_TEX + nombre + ".png";
         var imp = AssetImporter.GetAtPath(ruta) as TextureImporter;
         if (imp == null) { Debug.LogError("[UMBRAL] Falta la textura " + ruta); return null; }
         var tipo = normales ? TextureImporterType.NormalMap : TextureImporterType.Default;
-        if (imp.textureType != tipo || imp.anisoLevel != 8 || imp.wrapMode != TextureWrapMode.Repeat)
+        bool srgb = !normales && !lineal;
+        var envolver = nombre.EndsWith("_AO") || nombre.StartsWith("T_Puerta") || nombre.StartsWith("T_MarcoPuerta") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        if (imp.textureType != tipo || imp.anisoLevel != 8 || imp.wrapMode != envolver || imp.sRGBTexture != srgb)
         {
-            imp.textureType = tipo; imp.anisoLevel = 8; imp.wrapMode = TextureWrapMode.Repeat; imp.mipmapEnabled = true;
+            imp.textureType = tipo; imp.anisoLevel = 8; imp.wrapMode = envolver; imp.mipmapEnabled = true; imp.sRGBTexture = srgb;
             imp.SaveAndReimport();
         }
         return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
@@ -102,10 +125,15 @@ public static class ConstructorNiveles
     static void Materiales()
     {
         var lit = Shader.Find("Universal Render Pipeline/Lit");
+        var pbr = AssetDatabase.LoadAssetAtPath<Shader>(SHADER_PBR);   // Shader Graph propio (tiling, suavidad, opacidad, normal y AO horneados)
+        if (pbr == null) Debug.LogError("[UMBRAL] Falta el Shader Graph " + SHADER_PBR);
         foreach (var kv in MATS)
         {
+            bool conGrafo = pbr != null && (TEXTURAS.ContainsKey(kv.Key) || HORNEADOS.ContainsKey(kv.Key));
+            var shader = conGrafo ? pbr : lit;
             var m = Mat(kv.Key);
-            if (m == null) { m = new Material(lit); AssetDatabase.CreateAsset(m, DIR_MATS + kv.Key + ".mat"); }
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, DIR_MATS + kv.Key + ".mat"); }
+            else if (m.shader != shader) m.shader = shader;
             var v = kv.Value;
             var lineal = new Color(v[0], v[1], v[2], 1f);
             m.SetColor("_BaseColor", lineal.gamma);
@@ -122,6 +150,17 @@ public static class ConstructorNiveles
                 m.SetTexture("_BumpMap", Tex((string)tx[1], true));
                 m.SetFloat("_BumpScale", 1f);
                 m.EnableKeyword("_NORMALMAP");
+            }
+            if (conGrafo)
+            {
+                string[] hz;
+                bool horneado = HORNEADOS.TryGetValue(kv.Key, out hz);
+                m.SetFloat("_Opacity", 1f);
+                m.SetFloat("_DetailUV", horneado ? 1f : 0f);
+                m.SetTexture("_BakedNormalMap", horneado ? Tex(hz[0], true) : null);
+                m.SetTexture("_OcclusionMap", horneado ? Tex(hz[1], false, true) : null);
+                m.SetFloat("_OcclusionStrength", horneado ? 1f : 0f);
+                if (horneado && TEXTURAS.ContainsKey(kv.Key)) m.SetFloat("_BumpScale", 0.5f);   // la veta queda suave bajo el detalle horneado
             }
             if (v[5] > 0f)
             {
@@ -253,6 +292,9 @@ public static class ConstructorNiveles
         r = new GameObject("EST_Pilar"); Modelo(r.name, r.transform); Caja(r, new Vector3(0f, 1.5f, 0f), new Vector3(1f, 3f, 1f)); Guardar(r, true);
         r = new GameObject("EST_Piso"); Modelo(r.name, r.transform); Guardar(r, true);
         r = new GameObject("EST_Techo"); Modelo(r.name, r.transform); Guardar(r, true);
+        // Cornisas generadas con Geometry Nodes (GN_Cornisa): mismo origen y largo que los muros de 2 m y de 1 m
+        r = new GameObject("EST_Cornisa"); Modelo(r.name, r.transform); Guardar(r, true);
+        r = new GameObject("EST_CornisaMedia"); Modelo(r.name, r.transform); Guardar(r, true);
 
         // Puerta: la raíz queda en la bisagra. "Hoja" es el modelo de Blender (pivote en la bisagra) y es lo único que rota.
         r = new GameObject("INT_Puerta");
@@ -514,6 +556,116 @@ public static class ConstructorNiveles
         RenderSettings.fogDensity = 0.03f;
     }
 
+    /// <summary>Luz direccional de luna, tenue y fría, con sombras suaves: entra por las ventanas del perímetro.</summary>
+    static void Luna(Transform padre)
+    {
+        var g = new GameObject("Luna (Directional Light)");
+        g.transform.SetParent(padre, false);
+        g.transform.rotation = Quaternion.Euler(24f, -38f, 0f);
+        var l = g.AddComponent<Light>();
+        l.type = LightType.Directional; l.color = new Color(0.55f, 0.63f, 0.85f); l.intensity = 0.35f;
+        l.shadows = LightShadows.Soft; l.shadowStrength = 1f;
+    }
+
+    // ------------------------------------------------------------------ blocking (Fase 1)
+    const string ESCENA_BLOCKING = DIR_ESCENAS + "Blocking.unity";
+    const string OBJ_BLOCKING = "Blender/Referencias/UMBRAL_Blocking.obj";
+
+    /// <summary>
+    /// White-boxing del mapa con ProBuilder: losa de 20 x 40 m, muros de 3 m con los vanos de las 10 puertas, pilares y
+    /// marcas de inicio y salida. Se exporta a .obj para usarlo en Blender como referencia arquitectónica.
+    /// </summary>
+    [MenuItem("UMBRAL/0. Blocking del mapa (ProBuilder)")]
+    public static void ConstruirBlocking()
+    {
+        var escena = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        var raiz = new GameObject("Blocking").transform;
+        System.Func<string, Color, Material> marca = (nombre, color) =>
+        {
+            var mm = Mat(nombre);
+            if (mm == null) { mm = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(mm, DIR_MATS + nombre + ".mat"); }
+            mm.SetColor("_BaseColor", color); mm.SetFloat("_Smoothness", 0.1f); EditorUtility.SetDirty(mm);
+            return mm;
+        };
+        var gris = marca("MAT_Blocking", new Color(0.62f, 0.62f, 0.6f));   // gris neutro de white-boxing
+        System.Func<string, Vector3, Vector3, Material, GameObject> bloque = (nombre, centro, tam, mat) =>
+        {
+            var pb = UnityEngine.ProBuilder.ShapeGenerator.GenerateCube(UnityEngine.ProBuilder.PivotLocation.Center, tam);
+            pb.gameObject.name = nombre;
+            pb.transform.SetParent(raiz, false);
+            pb.transform.position = centro;
+            pb.GetComponent<MeshRenderer>().sharedMaterial = mat ?? gris;
+            pb.ToMesh(); pb.Refresh();
+            pb.gameObject.AddComponent<MeshCollider>();
+            return pb.gameObject;
+        };
+        bloque("Losa", new Vector3(10f, -0.05f, 20f), new Vector3(20f, 0.1f, 40f), null);
+        int n = 0;
+        foreach (var t in Tramos())
+        {
+            // huecos de puerta dentro del tramo (ranura k: vano de 1.5 m que empieza 0.25 m después del módulo)
+            var huecos = new List<float>();
+            foreach (var par in t.esp.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = par.Split(':');
+                if (kv[1].StartsWith("D")) huecos.Add(t.a + 0.5f + 2f * int.Parse(kv[0]) + 0.25f);
+            }
+            huecos.Sort();
+            float desde = t.a + 0.5f, hasta = t.b - 0.5f;
+            System.Func<float, float, float, float, Vector3> centro = (s0, s1, y0, y1) =>
+                t.v ? new Vector3(t.c, (y0 + y1) / 2f, (s0 + s1) / 2f) : new Vector3((s0 + s1) / 2f, (y0 + y1) / 2f, t.c);
+            System.Func<float, float, float, Vector3> tam = (largo, alto, _) => t.v ? new Vector3(0.5f, alto, largo) : new Vector3(largo, alto, 0.5f);
+            float cursor = desde;
+            foreach (float h in huecos)
+            {
+                if (h - cursor > 0.01f) bloque("Muro_" + (n++), centro(cursor, h, 0f, 3f), tam(h - cursor, 3f, 0f), null);
+                bloque("Dintel_" + (n++), centro(h, h + 1.5f, 2.5f, 3f), tam(1.5f, 0.5f, 0f), null);
+                cursor = h + 1.5f;
+            }
+            if (hasta - cursor > 0.01f) bloque("Muro_" + (n++), centro(cursor, hasta, 0f, 3f), tam(hasta - cursor, 3f, 0f), null);
+        }
+        foreach (float x in EJES_X)
+            foreach (float z in EJES_Z) bloque("Pilar", new Vector3(x, 1.5f, z), new Vector3(1f, 3f, 1f), null);
+        var verde = marca("MAT_BlockingInicio", new Color(0.2f, 0.8f, 0.3f));
+        var rojo = marca("MAT_BlockingSalida", new Color(0.85f, 0.2f, 0.2f));
+        bloque("Marca_Inicio", new Vector3(2.5f, 0.9f, 4f), new Vector3(0.6f, 1.8f, 0.6f), verde);
+        bloque("Marca_Salida", new Vector3(18f, 0.9f, 39f), new Vector3(1.5f, 1.8f, 0.4f), rojo);
+        var cam = Camera.main;
+        if (cam != null) cam.transform.SetPositionAndRotation(new Vector3(-9f, 26f, -8f), Quaternion.Euler(45f, 38f, 0f));
+        EditorSceneManager.SaveScene(escena, ESCENA_BLOCKING);
+        ExportarObj(raiz, OBJ_BLOCKING);
+        Debug.Log("[UMBRAL] Blocking de ProBuilder: " + raiz.childCount + " bloques, exportado a " + OBJ_BLOCKING);
+    }
+
+    /// <summary>
+    /// Escribe las mallas en .obj con coordenadas listas para el importador de Blender (adelante -Z, arriba Y):
+    /// el plano X/Z de Unity queda como X/Y en Blender, igual que el kit.
+    /// </summary>
+    static void ExportarObj(Transform raiz, string ruta)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(ruta));
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("# UMBRAL - blocking del mapa (ProBuilder), 1 unidad = 1 m");
+        int base0 = 1;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (var mf in raiz.GetComponentsInChildren<MeshFilter>())
+        {
+            var malla = mf.sharedMesh;
+            if (malla == null) continue;
+            sb.AppendLine("o " + mf.gameObject.name + "_" + base0);
+            foreach (var v in malla.vertices)
+            {
+                var w = mf.transform.TransformPoint(v);
+                sb.AppendLine(string.Format(ci, "v {0:0.####} {1:0.####} {2:0.####}", w.x, w.y, -w.z));
+            }
+            var tri = malla.triangles;
+            for (int i = 0; i < tri.Length; i += 3)
+                sb.AppendLine("f " + (tri[i] + base0) + " " + (tri[i + 1] + base0) + " " + (tri[i + 2] + base0));
+            base0 += malla.vertexCount;
+        }
+        File.WriteAllText(ruta, sb.ToString());
+    }
+
     [MenuItem("UMBRAL/2. Construir el juego (menú y hotel)")]
     public static void ConstruirTodo()
     {
@@ -537,8 +689,11 @@ public static class ConstructorNiveles
         for (int k = 0; k < 8; k++)
         {
             float z = 2f * k;
-            Poner("EST_MuroEstandar", set, new Vector3(-2.25f, 0f, z), -90f);
-            Poner("EST_MuroEstandar", set, new Vector3(2.25f, 0f, z), -90f);
+            foreach (float x in new[] { -2.25f, 2.25f })
+            {
+                Poner("EST_MuroEstandar", set, new Vector3(x, 0f, z), -90f);
+                Poner("EST_Cornisa", set, new Vector3(x, 0f, z), -90f);
+            }
             foreach (float x in new[] { -1f, 1f })
             {
                 Poner("EST_Piso", set, new Vector3(x, -0.1f, z + 1f), k % 2 == 0 ? 0f : 90f);
@@ -594,6 +749,7 @@ public static class ConstructorNiveles
         var tPilares = Vacio("Pilares", tEstructura, Vector3.zero);
         var tPisos = Vacio("Pisos", tEstructura, Vector3.zero);
         var tTechos = Vacio("Techos", tEstructura, Vector3.zero);
+        var tCornisas = Vacio("Cornisas", tEstructura, Vector3.zero);
         var tPuertas = Vacio("Puertas", nivel, Vector3.zero);
         var cuartos = new Transform[11];
         string[] nombres = { "", "Recepcion", "Dormitorio", "Salon", "CuartoDeServicio", "Oficina", "Guardarropa", "CuartoElectrico", "DormitorioDoble", "Biblioteca", "SalaFinal" };
@@ -611,7 +767,9 @@ public static class ConstructorNiveles
             System.Func<float, Vector3> en = s => t.v ? new Vector3(t.c, 0f, s) : new Vector3(s, 0f, t.c);
             while (fin - p > 1e-4f)
             {
-                if (fin - p < 2f - 1e-4f) { Poner("EST_MuroMedio", tMuros, en(p), rot); contar("EST_MuroMedio"); break; }
+                bool medio = fin - p < 2f - 1e-4f;
+                Poner(medio ? "EST_CornisaMedia" : "EST_Cornisa", tCornisas, en(p), rot); contar(medio ? "EST_CornisaMedia" : "EST_Cornisa");
+                if (medio) { Poner("EST_MuroMedio", tMuros, en(p), rot); contar("EST_MuroMedio"); break; }
                 string tipo; esp.TryGetValue(k, out tipo);
                 if (tipo == null) { Poner("EST_MuroEstandar", tMuros, en(p), rot); contar("EST_MuroEstandar"); }
                 else if (tipo == "V") { Poner("EST_MuroVentana", tMuros, en(p), rot); contar("EST_MuroVentana"); }
@@ -850,6 +1008,7 @@ public static class ConstructorNiveles
         entidad.SetActive(false);
 
         Ambiente(sistemas);
+        Luna(sistemas);
         EditorSceneManager.SaveScene(escena, ESCENA_HOTEL);
         Debug.Log("[UMBRAL] Hotel construido. Conteo de assets: " + string.Join(", ", conteo.Select(kv => kv.Key + "=" + kv.Value)));
     }

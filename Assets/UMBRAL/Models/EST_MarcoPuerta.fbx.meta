@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: MAT_MaderaOscura
     second: {fileID: 2100000, guid: 5ee1d58e68318604cb562eae84a5b67b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_MarcoPuerta
+    second: {fileID: 2100000, guid: ed35d0bac27d54648b063a12c304a72f, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

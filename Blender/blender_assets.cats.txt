@@ -1,0 +1,14 @@
+# This is an Asset Catalog Definition file for Blender.
+#
+# Empty lines and lines starting with `#` will be ignored.
+# The first non-ignored line should be the version indicator.
+# Other lines are of the format "UUID:catalog/path/for/assets:simple catalog name"
+
+VERSION 1
+
+8afee0f8-82b4-445e-b683-5ff6be9bb599:UMBRAL:UMBRAL
+e2442cf0-234d-45bb-a352-97f423e85fdd:UMBRAL/Estructura:UMBRAL-Estructura
+81bc33df-df45-4711-ad0d-d5f7bca20fe9:UMBRAL/Interactivos:UMBRAL-Interactivos
+7ba64810-012a-4a3f-a259-1de39a4f61d9:UMBRAL/Props:UMBRAL-Props
+8032d35e-64bb-41d9-80e0-e3c62c6e98e4:UMBRAL/Entidad:UMBRAL-Entidad
+6403e575-645d-4b30-b5bf-34b582b38e15:UMBRAL/Procedural:UMBRAL-Procedural
