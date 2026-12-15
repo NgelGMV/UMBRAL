@@ -33,8 +33,8 @@ public class MesaDeNoche : Interactuable
         get
         {
             if (moviendo) return "";
-            if (!abierto) return "Presiona E para abrir el cajón";
-            if (contieneLlave && llave != null && llave.activeSelf) return "Presiona E para tomar la llave";
+            if (!abierto) return Entrada.Presiona + " para abrir el cajón";
+            if (contieneLlave && llave != null && llave.activeSelf) return Entrada.Presiona + " para tomar la llave";
             return Time.time < avisoHasta ? "El cajón está vacío" : "";
         }
     }

@@ -13,7 +13,7 @@ public class NotaCodigo : Interactuable
     string codigo = "000";
     static readonly string[] ORDINAL = { "primer", "segundo", "tercer" };
 
-    public override string Mensaje { get { return "Presiona E para leer la nota"; } }
+    public override string Mensaje { get { return Entrada.Presiona + " para leer la nota"; } }
 
     public void Fijar(string nuevo)
     {

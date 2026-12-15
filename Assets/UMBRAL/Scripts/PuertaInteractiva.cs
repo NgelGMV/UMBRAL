@@ -41,7 +41,7 @@ public class PuertaInteractiva : Interactuable
     {
         get
         {
-            if (Time.time >= avisoHasta) return "Presiona E";
+            if (Time.time >= avisoHasta) return Entrada.Presiona;
             return cerradura == Cerradura.Llave ? "Está cerrada. Necesitas una llave" : mensajeBloqueada;
         }
     }

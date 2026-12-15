@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>Movimiento en primera persona: WASD para caminar, Shift para correr, ratón para mirar.</summary>
+/// <summary>Movimiento en primera persona: WASD o stick izquierdo para caminar, Shift o LT para correr, ratón o stick derecho para mirar.</summary>
 [RequireComponent(typeof(CharacterController))]
 public class JugadorController : MonoBehaviour
 {
@@ -9,6 +9,9 @@ public class JugadorController : MonoBehaviour
     public float velocidad = 3.2f;
     public float velocidadCorrer = 5.2f;
     public float sensibilidad = 0.12f;
+    [Tooltip("Grados por segundo al girar con el stick derecho a fondo (horizontal, vertical).")]
+    public Vector2 sensibilidadMando = new Vector2(170f, 110f);
+    public bool invertirYMando = false;
     public float gravedad = -18f;
 
     [Header("Pasos")]
@@ -23,6 +26,7 @@ public class JugadorController : MonoBehaviour
     float inclinacion;
     float velocidadY;
     float recorrido;
+    bool correrAlternado;   // clic en el stick izquierdo
 
     void Awake() { cc = GetComponent<CharacterController>(); }
 
@@ -34,33 +38,38 @@ public class JugadorController : MonoBehaviour
 
     void Update()
     {
-        var kb = Keyboard.current;
-        var raton = Mouse.current;
-        if (kb == null || Bloqueado) return;
+        if (Bloqueado) return;
 
-        if (raton != null)
+        var raton = Mouse.current;
+        if (raton != null && Cursor.lockState != CursorLockMode.Locked && raton.leftButton.wasPressedThisFrame)
         {
-            if (Cursor.lockState != CursorLockMode.Locked && raton.leftButton.wasPressedThisFrame)
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-            }
-            if (Cursor.lockState == CursorLockMode.Locked)
-            {
-                Vector2 d = raton.delta.ReadValue() * sensibilidad;
-                transform.Rotate(0f, d.x, 0f);
-                inclinacion = Mathf.Clamp(inclinacion - d.y, -80f, 80f);
-                camara.localEulerAngles = new Vector3(inclinacion, 0f, 0f);
-            }
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        // Mirar: ratón (píxeles) + stick derecho (grados por segundo, con curva para apuntar fino)
+        Vector2 d = Vector2.zero;
+        if (Cursor.lockState == CursorLockMode.Locked) d += Entrada.MirarRaton() * sensibilidad;
+        Vector2 s = Entrada.MirarMando();
+        s *= s.magnitude;
+        d += new Vector2(s.x * sensibilidadMando.x, s.y * sensibilidadMando.y * (invertirYMando ? -1f : 1f)) * Time.deltaTime;
+        if (d != Vector2.zero)
+        {
+            transform.Rotate(0f, d.x, 0f);
+            inclinacion = Mathf.Clamp(inclinacion - d.y, -80f, 80f);
+            camara.localEulerAngles = new Vector3(inclinacion, 0f, 0f);
         }
 
         if (Oculto) return;
 
-        float x = (kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1f : 0f);
-        float z = (kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f);
+        Vector2 m = Entrada.Mover();
+        if (Entrada.AlternarCorrer()) correrAlternado = !correrAlternado;
+        if (m.sqrMagnitude < 0.01f) correrAlternado = false;   // al soltar el stick deja de correr
+        float x = m.x;
+        float z = m.y;
         Vector3 dir = transform.right * x + transform.forward * z;
         if (dir.sqrMagnitude > 1f) dir.Normalize();
-        float v = kb.leftShiftKey.isPressed ? velocidadCorrer : velocidad;
+        float v = (Entrada.CorrerMantenido() || correrAlternado) ? velocidadCorrer : velocidad;
 
         if (cc.isGrounded && velocidadY < 0f) velocidadY = -2f;
         velocidadY += gravedad * Time.deltaTime;

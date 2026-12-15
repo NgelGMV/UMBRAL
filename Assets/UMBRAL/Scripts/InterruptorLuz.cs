@@ -11,7 +11,7 @@ public class InterruptorLuz : Interactuable
     bool activado;
 
     public override bool Disponible { get { return !activado; } }
-    public override string Mensaje { get { return "Presiona E para encender la luz"; } }
+    public override string Mensaje { get { return Entrada.Presiona + " para encender la luz"; } }
 
     void Start()
     {

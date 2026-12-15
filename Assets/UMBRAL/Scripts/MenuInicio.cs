@@ -8,7 +8,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Pantalla de inicio: título, botones de jugar y salir, controles y créditos sobre un pasillo del hotel
-/// con el espectro al fondo. Se construye por código. Enter también empieza la partida y Esc cierra el juego.
+/// con el espectro al fondo. Se construye por código. Enter (o A/Start en el control) empieza la partida;
+/// Esc (o View/Share) cierra el juego.
 /// </summary>
 public class MenuInicio : MonoBehaviour
 {
@@ -21,6 +22,8 @@ public class MenuInicio : MonoBehaviour
     Vector3 posCamara;
     float proximoParpadeo;
     bool saliendo;
+    Text textoControles;
+    int mandoMostrado = -1;
 
     void Awake()
     {
@@ -67,7 +70,7 @@ public class MenuInicio : MonoBehaviour
         Boton("SALIR", -110f, Salir);
 
         var ctrl = HudJuego.NuevoTexto("Controles", 28, TextAnchor.UpperLeft, transform);
-        ctrl.text = "WASD: moverte        Shift: correr        Ratón: mirar\nE: interactuar        Esc: pausa\n\nCuando las luces parpadeen, escóndete en un clóset.";
+        textoControles = ctrl;   // el texto se llena en Update según se use teclado o control
         ctrl.lineSpacing = 1.25f;
         ctrl.color = new Color(1f, 1f, 1f, 0.85f);
         Izquierda(ctrl.rectTransform, -300f, new Vector2(700, 190));
@@ -126,10 +129,18 @@ public class MenuInicio : MonoBehaviour
             if (lamparas.Length > 0) lamparas[Random.Range(0, lamparas.Length)].Parpadear(Random.Range(0.5f, 1.4f));
         }
 
-        var kb = Keyboard.current;
-        if (kb == null || saliendo) return;
-        if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Jugar();
-        else if (kb.escapeKey.wasPressedThisFrame) Salir();
+        int mando = Entrada.UsandoMando ? 1 : 0;
+        if (mando != mandoMostrado)
+        {
+            mandoMostrado = mando;
+            string inicio = mando == 1 ? Entrada.BtnConfirmar + ": jugar        " + Entrada.BtnMenu + ": salir\n" : "";
+            textoControles.text = inicio + Entrada.ResumenControles("        ").Replace("Ratón: mirar        ", "Ratón: mirar\n").Replace("Stick der.: mirar        ", "Stick der.: mirar\n")
+                + "\n\nCuando las luces parpadeen, escóndete en un clóset.";
+        }
+
+        if (saliendo) return;
+        if (Entrada.Confirmar()) Jugar();
+        else if (Entrada.SalirDelJuego()) Salir();
     }
 
     void Jugar()

@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Detecta en qué área de detección (Trigger) está el jugador, muestra el mensaje en pantalla
-/// y ejecuta la interacción cuando se presiona la tecla E.
+/// y ejecuta la interacción cuando se presiona E (o A/Cruz en el control).
 /// </summary>
 public class JugadorInteraccion : MonoBehaviour
 {
@@ -27,8 +27,9 @@ public class JugadorInteraccion : MonoBehaviour
         Actual = fijado != null ? fijado : Buscar();
         HudJuego.I.MostrarAviso(Actual != null ? Actual.Mensaje : "");
 
-        var kb = Keyboard.current;
-        if (kb != null && kb.eKey.wasPressedThisFrame) Interactuar();
+        // Con un teclado de código abierto, A/Cruz escribe el número (lo maneja TecladoCodigo) en vez de soltarlo
+        bool mando = Entrada.InteractuarMando() && TecladoCodigo.Activo == null && TecladoCodigo.FrameSoltado != Time.frameCount;
+        if (Entrada.InteractuarTecla() || mando) Interactuar();
     }
 
     public void Interactuar()

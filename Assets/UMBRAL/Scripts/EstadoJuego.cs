@@ -82,29 +82,26 @@ public class EstadoJuego : MonoBehaviour
 
     void Update()
     {
-        var kb = Keyboard.current;
-        if (kb == null) return;
-
         if (final == Final.Derrota)
         {
-            if (kb.rKey.wasPressedThisFrame) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);   // reaparece en el punto de control
-            else if (kb.mKey.wasPressedThisFrame) IrAlMenu();
+            if (Entrada.Reintentar()) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);   // reaparece en el punto de control
+            else if (Entrada.IrAlMenu()) IrAlMenu();
             return;
         }
         if (final == Final.Victoria)
         {
-            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { Progreso.Reiniciar(); SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
-            else if (kb.mKey.wasPressedThisFrame) IrAlMenu();
+            if (Entrada.Confirmar()) { Progreso.Reiniciar(); SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
+            else if (Entrada.IrAlMenu()) IrAlMenu();
             return;
         }
         if (Terminado) return;
 
-        if (kb.escapeKey.wasPressedThisFrame)
+        if (Entrada.Pausa())
         {
             if (TecladoCodigo.Activo != null) TecladoCodigo.Activo.Soltar();
             else Pausar(!Pausado);
         }
-        else if (Pausado && kb.mKey.wasPressedThisFrame) IrAlMenu();
+        else if (Pausado && Entrada.IrAlMenu()) IrAlMenu();
 
         if (Pausado) return;
         Progreso.tiempo += Time.deltaTime;
@@ -218,7 +215,8 @@ public class EstadoJuego : MonoBehaviour
             entidad.gameObject.SetActive(false);
         }
         int cuarto = Mathf.Min(Progreso.puntoDeControl + 1, puertas.Length);
-        HudJuego.I.MostrarDerrota("TE ATRAPÓ", "Cuando las luces parpadeen, escóndete en un clóset.\n\nR: reintentar desde la habitación " + cuarto + "        M: menú principal");
+        HudJuego.I.MostrarDerrota("TE ATRAPÓ", () => "Cuando las luces parpadeen, escóndete en un clóset.\n\n" +
+            Entrada.BtnReintentar + ": reintentar desde la habitación " + cuarto + "        " + Entrada.BtnMenu + ": menú principal");
         final = Final.Derrota;
     }
 }

@@ -11,7 +11,7 @@ public class PalancaPuerta : Interactuable
     bool activada;
 
     public override bool Disponible { get { return !activada; } }
-    public override string Mensaje { get { return "Presiona E para bajar la palanca"; } }
+    public override string Mensaje { get { return Entrada.Presiona + " para bajar la palanca"; } }
 
     void Start()
     {

@@ -10,7 +10,7 @@ public class ClosetEscondite : Interactuable
 
     bool ocupado;
 
-    public override string Mensaje { get { return ocupado ? "Presiona E para salir" : "Presiona E para esconderte"; } }
+    public override string Mensaje { get { return ocupado ? Entrada.Presiona + " para salir" : Entrada.Presiona + " para esconderte"; } }
 
     public override void Interactuar(JugadorInteraccion jugador)
     {

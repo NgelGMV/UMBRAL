@@ -16,7 +16,7 @@ public class CajaFusibles : Interactuable
     {
         get
         {
-            if (EstadoJuego.I.Fusibles > 0) return "Presiona E para colocar el fusible";
+            if (EstadoJuego.I.Fusibles > 0) return Entrada.Presiona + " para colocar el fusible";
             return "Faltan fusibles: " + colocados + " de " + fusibles.Length + " colocados";
         }
     }

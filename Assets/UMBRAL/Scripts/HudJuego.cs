@@ -13,6 +13,9 @@ public class HudJuego : MonoBehaviour
 
     Text aviso, pista, puertas, inventario, cuarto, textoTelon;
     Text tituloDerrota, textoDerrota, datosVictoria;
+    Text opcionesPausa, opcionesVictoria;
+    System.Func<string> textoDerrota_;   // se vuelve a generar si cambia teclado <-> control
+    int mandoMostrado = -1;              // -1 sin dibujar, 0 teclado, 1 control
     Image telon;
     GameObject panelDerrota, panelVictoria, panelPausa;
     string avisoActual = null;
@@ -55,7 +58,7 @@ public class HudJuego : MonoBehaviour
         pausa.transform.Find("Titulo").GetComponent<Text>().text = "PAUSA";
         var op = NuevoTexto("Opciones", 40, TextAnchor.UpperCenter, pausa.transform);
         Ajustar(op.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(1700, 120));
-        op.text = "Esc: continuar        M: menú principal";
+        opcionesPausa = op;
         panelPausa.SetActive(false);
 
         // Telón negro para la entrada y la salida
@@ -90,7 +93,7 @@ public class HudJuego : MonoBehaviour
         datosVictoria.lineSpacing = 1.35f;
         Ajustar(datosVictoria.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(1700, 280));
         var ov = NuevoTexto("Opciones", 38, TextAnchor.MiddleCenter, victoria.transform);
-        ov.text = "Enter: jugar de nuevo        M: menú principal";
+        opcionesVictoria = ov;
         Ajustar(ov.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(1700, 60));
         var cv = NuevoTexto("Creditos", 28, TextAnchor.MiddleCenter, victoria.transform);
         cv.text = "UMBRAL    Angel Márquez y Eriol Tuñón    Animación y Producción Audiovisual, FISC-UTP";
@@ -106,6 +109,16 @@ public class HudJuego : MonoBehaviour
 
     void Update()
     {
+        // Textos con teclas: cambian solos según se use teclado o control
+        int mando = Entrada.UsandoMando ? 1 : 0;
+        if (mando != mandoMostrado)
+        {
+            mandoMostrado = mando;
+            opcionesPausa.text = Entrada.BtnPausa + ": continuar        " + Entrada.BtnMenu + ": menú principal";
+            opcionesVictoria.text = Entrada.BtnConfirmar + ": jugar de nuevo        " + Entrada.BtnMenu + ": menú principal";
+            if (textoDerrota_ != null) textoDerrota.text = textoDerrota_();
+        }
+
         float resta = pistaHasta - Time.unscaledTime;
         var c = pista.color; c.a = Mathf.Clamp01(resta); pista.color = c;
     }
@@ -163,10 +176,12 @@ public class HudJuego : MonoBehaviour
         textoTelon.color = new Color(1f, 1f, 1f, a);
     }
 
-    public void MostrarDerrota(string titulo, string texto)
+    /// <summary>El texto se pasa como función para poder regenerarlo si el jugador cambia de teclado a control.</summary>
+    public void MostrarDerrota(string titulo, System.Func<string> texto)
     {
         tituloDerrota.text = titulo;
-        textoDerrota.text = texto;
+        textoDerrota_ = texto;
+        textoDerrota.text = texto();
         panelDerrota.SetActive(true);
     }
 
